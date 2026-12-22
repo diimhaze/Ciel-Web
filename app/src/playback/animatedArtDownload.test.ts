@@ -42,6 +42,32 @@ describe('animatedArtDownload', () => {
     expect(mockFetchAlbumMotion).not.toHaveBeenCalled();
     expect(mockFetchCanvas).not.toHaveBeenCalled();
   });
+  it('rejects an oversized animated artwork response before buffering the full body', async () => {
+    mockFetchTrackMotion.mockResolvedValue({
+      url: 'https://cdn.example.com/art/oversized.mp4',
+      fallbackUrl: null,
+    });
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    const reader = {
+      read: vi.fn()
+        .mockResolvedValueOnce({ done: false, value: new Uint8Array(128 * 1024 * 1024) })
+        .mockResolvedValueOnce({ done: false, value: new Uint8Array([1]) }),
+      cancel,
+      releaseLock: vi.fn(),
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      headers: new Headers(),
+      body: { getReader: () => reader },
+    }));
+
+    expect(await downloadAnimatedSongArt(track)).toBeNull();
+    expect(reader.read).toHaveBeenCalledTimes(2);
+    expect(cancel).toHaveBeenCalledOnce();
+
+    vi.unstubAllGlobals();
+  });
+
   it('selects the highest-bandwidth H.264 variant over HEVC in an HLS master playlist', () => {
     const master = [
       '#EXTM3U',

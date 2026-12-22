@@ -134,18 +134,18 @@ function lineFrom(paragraph: Element): LyricLine | null {
   collect(paragraph, pieces, backingPieces);
   const words = mergeIntoWords(pieces);
   const backingWords = mergeIntoWords(backingPieces);
+  const backingText = backingPieces.map((piece) => piece.text).join('').trim();
   const backing = backingWords.length
     ? line(backingWords[0]!.startMs, backingWords.map((w) => w.text).join(' '), { words: backingWords })
-    : null;
+    : backingText ? line(ttmlTime(paragraph.getAttribute('begin')) ?? 0, backingText) : null;
   if (!words.length) {
     const text = pieces.map((piece) => piece.text).join('').trim();
     const begin = ttmlTime(paragraph.getAttribute('begin'));
     if (begin === null || !text) return null;
     const end = ttmlTime(paragraph.getAttribute('end'));
-    const backingText = backingPieces.map((piece) => piece.text).join('').trim();
     return line(begin, text, {
       sungUntilMs: end !== null && end > begin ? end : null,
-      background: backing ?? (backingText ? line(begin, backingText) : null),
+      background: backing,
     });
   }
   const begin = ttmlTime(paragraph.getAttribute('begin')) ?? words[0]!.startMs;

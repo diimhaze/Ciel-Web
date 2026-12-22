@@ -31,5 +31,11 @@ export function highestArtwork(url: string): string {
 /** A square artwork at an exact pixel size (Media Session, canvases). */
 export function artworkAtPixels(url: string, px: number): string {
   if (!RESIZABLE.test(url)) return url;
-  return `${url.replace(/=[^/=]*$/, '')}=w${px}-h${px}-l90-rj`;
+  try {
+    const parsed = new URL(url);
+    parsed.pathname = `${parsed.pathname.replace(/=[^/=]*$/, '')}=w${px}-h${px}-l90-rj`;
+    return parsed.toString();
+  } catch {
+    return url;
+  }
 }

@@ -89,19 +89,14 @@ export function extendStation(
   const prefs = useAiMusic.getState();
   const visible = candidates.filter((c) => !isAiHidden(c.track, prefs));
   const wanted = visible.filter((c) => c.isVideo === preferVideo && !taken.some((t) => isSameRecording(t, c.track)));
-  const ordered = (wanted.length ? wanted : visible).map((c) => c.track);
+  const ordered = [...wanted, ...visible.filter((c) => c.isVideo !== preferVideo)].map((c) => c.track);
 
   for (const candidate of ordered) {
     if (out.length >= limit) break;
     if (taken.some((t) => isSameRecording(t, candidate))) continue;
     const artists = [...artistSet(artistLine(candidate))];
-    const key = artists.sort()[0];
-    if (key !== undefined) {
-      const cap = artists.some((a) => seedArtists.has(a)) ? SEED_ARTIST_LIMIT : PER_ARTIST_LIMIT;
-      const played = perArtist.get(key) ?? 0;
-      if (played >= cap) continue;
-      perArtist.set(key, played + 1);
-    }
+    if (artists.some((artist) => (perArtist.get(artist) ?? 0) >= (seedArtists.has(artist) ? SEED_ARTIST_LIMIT : PER_ARTIST_LIMIT))) continue;
+    for (const artist of artists) perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1);
     taken.push(candidate);
     out.push(candidate);
   }

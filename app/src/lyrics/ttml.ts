@@ -52,7 +52,7 @@ export function writeTtml(lines: LyricLine[], language = 'en'): string {
       const lastEnd = Math.max(l.words.at(-1)!.endMs, l.background?.words.at(-1)?.endMs ?? 0);
       const background = l.background?.words.length
         ? ` <span ttm:role="x-bg">${spansOf(l.background.words)}</span>`
-        : '';
+        : l.background?.text ? ` <span ttm:role="x-bg">${escape(l.background.text)}</span>` : '';
       return `<p begin="${clock(l.timeMs)}" end="${clock(lastEnd)}"${agent}>${spansOf(l.words)}${background}</p>`;
     }
     // A line-timed answering vocal has no timing of its own to hang under the

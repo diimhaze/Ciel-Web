@@ -138,11 +138,15 @@ function lineFrom(paragraph: Element): LyricLine | null {
     ? line(backingWords[0]!.startMs, backingWords.map((w) => w.text).join(' '), { words: backingWords })
     : null;
   if (!words.length) {
-    const text = paragraph.textContent?.trim() ?? '';
+    const text = pieces.map((piece) => piece.text).join('').trim();
     const begin = ttmlTime(paragraph.getAttribute('begin'));
     if (begin === null || !text) return null;
     const end = ttmlTime(paragraph.getAttribute('end'));
-    return line(begin, text, { sungUntilMs: end !== null && end > begin ? end : null });
+    const backingText = backingPieces.map((piece) => piece.text).join('').trim();
+    return line(begin, text, {
+      sungUntilMs: end !== null && end > begin ? end : null,
+      background: backing ?? (backingText ? line(begin, backingText) : null),
+    });
   }
   const begin = ttmlTime(paragraph.getAttribute('begin')) ?? words[0]!.startMs;
   return line(Math.min(begin, words[0]!.startMs), words.map((w) => w.text).join(' '), { words, background: backing });
@@ -257,9 +261,11 @@ export function parseLrc(lrc: string): LyricLine[] {
       };
     });
     for (const at of stamps) {
+      const timeMs = stamp(at[1]!, at[2]!, at[3]!);
+      const offset = timeMs - stamp(match[1]!, match[2]!, match[3]!);
       all.push(
-        line(stamp(at[1]!, at[2]!, at[3]!), body.replace(WORD_STAMP, '').trim(), {
-          words: marks.length ? wordsFromRuns(runs) : [],
+        line(timeMs, body.replace(WORD_STAMP, '').trim(), {
+          words: marks.length ? wordsFromRuns(runs.map((run) => ({ ...run, startMs: run.startMs + offset, endMs: run.endMs + offset }))) : [],
           alignment,
         }),
       );

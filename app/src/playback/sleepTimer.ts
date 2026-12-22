@@ -98,7 +98,7 @@ function finish() {
   setStopAfterTrack(null);
   useSleepTimer.setState({ endsAt: null, afterTrack: false });
   setTimeout(() => {
-    if (!useSleepTimer.getState().endsAt && !useSleepTimer.getState().afterTrack) setSleepGain(1);
+    if (useSleepTimer.getState().endsAt === null && !useSleepTimer.getState().afterTrack) setSleepGain(1);
   }, 400);
 }
 

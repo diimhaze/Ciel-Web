@@ -291,6 +291,16 @@ describe('probeAudioExtension, writeLrc & ManifestFile', () => {
     const m3u8 = '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\nseg-1.mp4\nseg-2.mp4';
     expect(parseHlsSegments(m3u8)).toEqual({ initialization: 'init.mp4', media: ['seg-1.mp4', 'seg-2.mp4'] });
 
+    expect(() =>
+      parseDashSegments(
+        '<MPD><Period><AdaptationSet><Representation><SegmentTemplate initialization="init.mp4" media="seg-$Number$.m4a"><SegmentTimeline><S d="1" r="20000"/></SegmentTimeline></SegmentTemplate></Representation></AdaptationSet></Period></MPD>',
+        'https://cdn.example.com/manifest.mpd',
+      ),
+    ).toThrow('Manifest has too many audio segments');
+    expect(() =>
+      parseHlsSegments(`#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n${Array.from({ length: 20_001 }, (_, i) => `seg-${i}.m4a`).join('\n')}`),
+    ).toThrow('Manifest has too many audio segments');
+
     const { init, segment } = makeSyntheticCmafFlac();
     const flac = assembleFlacFromCmaf(init, [segment]);
     expect(String.fromCharCode(...flac.slice(0, 4))).toBe('fLaC');

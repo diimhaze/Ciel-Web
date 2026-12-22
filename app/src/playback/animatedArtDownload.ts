@@ -35,7 +35,7 @@ async function fetchUrlBytes(url: string, signal?: AbortSignal): Promise<Uint8Ar
     try {
       const res = await fetch(target, { mode: 'cors', credentials: 'omit', signal: controller.signal });
       if (!res.ok) return null;
-      const declaredLength = Number(res.headers.get('content-length'));
+      const declaredLength = Number(res.headers?.get('content-length'));
       if (Number.isFinite(declaredLength) && declaredLength > MAX_ANIMATED_BYTES) {
         throw new Error('Animated artwork exceeds size limit');
       }

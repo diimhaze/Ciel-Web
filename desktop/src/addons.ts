@@ -393,7 +393,7 @@ async function addonFetch(params: AddonFetchParams, signal: AbortSignal): Promis
   let authRetries = 0;
   let rejected: string | null = null;
   const fromPhone = async (): Promise<AddonFetchResult | null> => {
-    const remote = await requestPhoneAddon(url.toString());
+    const remote = await requestPhoneAddon(url.toString(), signal);
     return remote ? { status: remote.status, headers: remote.contentType ? { 'content-type': remote.contentType } : {},
       body: remote.body, bodyEncoding: 'text', url: url.toString(), authed: true } : null;
   };

@@ -24,7 +24,7 @@ it('uses the connected phone when the desktop verification service is unavailabl
     const response = await handleAddonRequest({ id: 'test', method: 'addon.fetch',
       params: { url: 'https://hires.ciel.party/search?q=music', auth: true } } as BridgeRequest);
     expect(response).toMatchObject({ ok: true, result: { status: 200, authed: true } });
-    expect(mocks.relay).toHaveBeenCalledWith('https://hires.ciel.party/search?q=music');
+    expect(mocks.relay).toHaveBeenCalledWith('https://hires.ciel.party/search?q=music', expect.any(AbortSignal));
     const health = await handleAddonRequest({ id: 'health', method: 'addon.checkAuth',
       params: { url: 'https://hires.ciel.party' } } as BridgeRequest);
     expect(health).toMatchObject({ ok: true, result: { verified: true } });

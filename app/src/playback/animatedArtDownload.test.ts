@@ -50,7 +50,7 @@ describe('animatedArtDownload', () => {
     const cancel = vi.fn().mockResolvedValue(undefined);
     const reader = {
       read: vi.fn()
-        .mockResolvedValueOnce({ done: false, value: new Uint8Array(128 * 1024 * 1024) })
+        .mockResolvedValueOnce({ done: false, value: ({ byteLength: 128 * 1024 * 1024 } as Uint8Array) })
         .mockResolvedValueOnce({ done: false, value: new Uint8Array([1]) }),
       cancel,
       releaseLock: vi.fn(),

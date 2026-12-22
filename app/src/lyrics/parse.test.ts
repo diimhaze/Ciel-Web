@@ -102,3 +102,21 @@ describe('TTML writer', () => {
     expect(ttml).not.toContain('begin=');
   });
 });
+
+
+describe('lyric edge cases', () => {
+  it('shifts word timings for repeated LRC stamps', () => {
+    const lines = parseLrc('[00:10.00][00:30.00]<00:10.00>Hello').filter((l) => l.text);
+    expect(lines[1]!.words[0]!.startMs).toBe(30000);
+  });
+  it('keeps untimed backing vocals separate in line-timed TTML', () => {
+    const lines = parseTtml('<tt xmlns:ttm="http://www.w3.org/ns/ttml#metadata"><body><div><p begin="1s" end="3s">Hello<span ttm:role="x-bg"> (hey)</span></p></div></body></tt>').filter((l) => l.text);
+    expect(lines[0]!.text).toBe('Hello');
+    expect(lines[0]!.background?.text).toBe('(hey)');
+  });
+  it('round trips untimed backing vocals on word-timed lines', () => {
+    const lines = parseLrc('[00:01.00]<00:01.00>Hello').filter((l) => l.text);
+    lines[0]!.background = { ...lines[0]!, text: '(hey)', words: [], background: null };
+    expect(parseTtml(writeTtml(lines)).find((l) => l.text)?.background?.text).toBe('(hey)');
+  });
+});

@@ -421,11 +421,62 @@ export function parseDashSegments(mpd: string, manifestUrl: string | null): Pars
   throw new Error('Unsupported DASH manifest layout');
 }
 
-async function fetchBytes(url: string, signal?: AbortSignal): Promise<Uint8Array> {
+export const MAX_MANIFEST_AUDIO_BYTES = 512 * 1024 * 1024;
+
+interface DownloadBudget {
+  remaining: number;
+}
+
+async function fetchBytes(url: string, signal: AbortSignal | undefined, budget: DownloadBudget): Promise<Uint8Array> {
   const target = url.startsWith('data:') ? url : proxied(url);
   const res = await fetch(target, { credentials: 'omit', signal });
   if (!res.ok) throw new Error(`Segment failed (HTTP ${res.status})`);
-  return new Uint8Array(await res.arrayBuffer());
+
+  const declared = Number(res.headers?.get('content-length')) || 0;
+  if (declared > budget.remaining) throw new Error('Manifest audio exceeds the 512 MiB download limit');
+  if (declared > 0) budget.remaining -= declared;
+
+  if (!res.body) {
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (declared === 0) {
+      if (bytes.byteLength > budget.remaining) throw new Error('Manifest audio exceeds the 512 MiB download limit');
+      budget.remaining -= bytes.byteLength;
+    } else if (bytes.byteLength > declared) {
+      const extra = bytes.byteLength - declared;
+      if (extra > budget.remaining) throw new Error('Manifest audio exceeds the 512 MiB download limit');
+      budget.remaining -= extra;
+    }
+    return bytes;
+  }
+
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const extra = declared > 0 ? Math.max(0, size + value.byteLength - declared) - Math.max(0, size - declared) : value.byteLength;
+      if (extra > budget.remaining) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error('Manifest audio exceeds the 512 MiB download limit');
+      }
+      budget.remaining -= extra;
+      chunks.push(value);
+      size += value.byteLength;
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  }
+
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
 }
 
 /** Downloads and assembles an addon's DASH or HLS manifest into `.flac` or `.m4a` bytes. */
@@ -436,7 +487,7 @@ export async function fetchManifestAudio(
   onProgress: (f: number) => void,
   signal?: AbortSignal,
 ): Promise<{ bytes: Uint8Array; ext: string }> {
-  const manifestBytes = await fetchBytes(manifestUrl, signal);
+  const budget: DownloadBudget = { remaining: MAX_MANIFEST_AUDIO_BYTES };\n  const manifestBytes = await fetchBytes(manifestUrl, signal, budget);
   const manifestText = decoder.decode(manifestBytes);
   const plan: ParsedDashPlan =
     transport === 'dash'
@@ -451,13 +502,13 @@ export async function fetchManifestAudio(
         })();
 
   if ('directUrl' in plan) {
-    const bytes = await fetchBytes(plan.directUrl, signal);
+    const bytes = await fetchBytes(plan.directUrl, signal, budget);
     onProgress(1);
     return { bytes, ext: codec === 'flac' ? 'flac' : 'm4a' };
   }
 
   const total = plan.media.length + 1;
-  const init = await fetchBytes(plan.initialization, signal);
+  const init = await fetchBytes(plan.initialization, signal, budget);
   onProgress(1 / total);
 
   const segments: Uint8Array[] = new Array(plan.media.length);
@@ -469,7 +520,7 @@ export async function fetchManifestAudio(
       for (;;) {
         const i = nextIdx++;
         if (i >= plan.media.length) return;
-        segments[i] = await fetchBytes(plan.media[i]!, signal);
+        segments[i] = await fetchBytes(plan.media[i]!, signal, budget);
         completed++;
         onProgress((completed + 1) / total);
       }

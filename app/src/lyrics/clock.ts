@@ -43,6 +43,10 @@ export class LyricClock {
   /** Forget the run so far: frames stopped arriving, and the next frame starts a new one. */
   restart(): void {
     this.lastNowMs = Number.NaN;
+    this.rate = 1;
+    this.rateSettled = false;
+    this.historyAt = [];
+    this.historyMs = [];
     this.jumpPending = false;
     this.glideStartMs = Number.NaN;
     this.clearSuspect();

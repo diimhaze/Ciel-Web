@@ -20,7 +20,7 @@ export class AddonRelay {
   private pending = new Map<string, { peer: string; finish: (response: AddonRelayResponse | null) => void }>();
   constructor(private readonly transport: Transport) {}
 
-  async request(url: string): Promise<AddonRelayResponse | null> {
+  async request(url: string, signal?: AbortSignal): Promise<AddonRelayResponse | null> {
     const peers = this.transport.snapshot().devices.filter((device) => device.connected && (device.addonRelayVersion ?? 0) >= 1 && (
       device.addons?.some((addon) => addon.kind !== 'module' && addon.relayEnabled === true && matchesAddonRelayUrl(url, addon.url)) ||
       matchesAddonRelayUrl(url, 'https://signature.ciel.party')
@@ -28,9 +28,10 @@ export class AddonRelay {
     const deadline = Date.now() + 45000;
     let last: AddonRelayResponse | null = null;
     for (const peer of peers) {
+      if (signal?.aborted) return null;
       const remaining = deadline - Date.now();
       if (remaining <= 0 || this.pending.size >= 32) break;
-      const answer = await this.requestPeer(peer.id, url, Math.min(remaining, peers.length > 1 ? 20000 : 45000));
+      const answer = await this.requestPeer(peer.id, url, Math.min(remaining, peers.length > 1 ? 20000 : 45000), signal);
       if (answer) {
         last = answer;
         if (answer.status < 400 || (answer.status !== 401 && answer.status !== 403 && answer.status !== 429 && answer.status < 500)) return answer;
@@ -39,15 +40,19 @@ export class AddonRelay {
     return last;
   }
 
-  private requestPeer(peer: string, url: string, timeout: number): Promise<AddonRelayResponse | null> {
+  private requestPeer(peer: string, url: string, timeout: number, signal?: AbortSignal): Promise<AddonRelayResponse | null> {
     const id = randomUUID();
     return new Promise((resolve) => {
       const finish = (response: AddonRelayResponse | null) => {
         clearTimeout(timer);
+        signal?.removeEventListener('abort', aborted);
         this.pending.delete(id);
         resolve(response);
       };
+      const aborted = () => finish(null);
       const timer = setTimeout(() => finish(null), timeout);
+      signal?.addEventListener('abort', aborted, { once: true });
+      if (signal?.aborted) { finish(null); return; }
       this.pending.set(id, { peer, finish });
       if (!this.transport.send(peer, { t: 'addonRelayRequest', id, url })) finish(null);
     });
@@ -91,8 +96,8 @@ export class AddonRelay {
 
 let relay: AddonRelay | null = null;
 export function setAddonRelay(value: AddonRelay): void { relay = value; }
-export function requestPhoneAddon(url: string): Promise<AddonRelayResponse | null> {
-  return relay?.request(url) ?? Promise.resolve(null);
+export function requestPhoneAddon(url: string, signal?: AbortSignal): Promise<AddonRelayResponse | null> {
+  return relay?.request(url, signal) ?? Promise.resolve(null);
 }
 export function receivePhoneAddon(peer: string, response: AddonRelayResponse): void { relay?.receive(peer, response); }
 export function cancelDisconnectedAddons(): void { relay?.cancelDisconnected(); }

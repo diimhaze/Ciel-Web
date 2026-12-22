@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assembleFlacFromCmaf } from './manifestFile';
+import { assembleFlacFromCmaf, parseHlsSegments } from './manifestFile';
 
 function u32be(n: number): Uint8Array {
   const b = new Uint8Array(4);
@@ -86,6 +86,34 @@ function makeFragment(sampleSizes: number[], sampleDuration: number, startTag: n
   seg.set(mdat, moof.byteLength);
   return seg;
 }
+
+describe('parseHlsSegments encryption handling', () => {
+  it('rejects a playlist if any key declaration enables encryption, even after METHOD=NONE', () => {
+    const playlist = [
+      '#EXTM3U',
+      '#EXT-X-MAP:URI="init.mp4"',
+      '#EXT-X-KEY:METHOD=AES-128,URI="key.bin"',
+      '#EXT-X-KEY:METHOD=NONE',
+      'segment.m4a',
+    ].join('\\n');
+
+    expect(() => parseHlsSegments(playlist)).toThrow('Encrypted HLS cannot be saved');
+  });
+
+  it('allows an explicit METHOD=NONE declaration', () => {
+    const playlist = [
+      '#EXTM3U',
+      '#EXT-X-MAP:URI="init.mp4"',
+      '#EXT-X-KEY:METHOD=NONE',
+      'segment.m4a',
+    ].join('\\n');
+
+    expect(parseHlsSegments(playlist)).toEqual({
+      initialization: 'init.mp4',
+      media: ['segment.m4a'],
+    });
+  });
+});
 
 describe('assembleFlacFromCmaf', () => {
   it('writes a sorted SEEKTABLE pointing to exact frame byte offsets across VBR fragments', () => {

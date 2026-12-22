@@ -55,7 +55,7 @@ export const hasKnownEnd = (l: LyricLine) => l.words.length > 0 || l.sungUntilMs
 
 /** When the last word finishes, or the stated end, or the start; the answering vocal counts. */
 export function endMs(l: LyricLine): number {
-  const lead = l.words.at(-1)?.endMs ?? l.sungUntilMs ?? l.timeMs;
+  const lead = Math.max(l.timeMs, l.sungUntilMs ?? l.timeMs, ...l.words.map((word) => word.endMs));
   return Math.max(lead, l.background ? endMs(l.background) : lead);
 }
 

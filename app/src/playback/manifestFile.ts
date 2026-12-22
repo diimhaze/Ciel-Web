@@ -487,7 +487,8 @@ export async function fetchManifestAudio(
   onProgress: (f: number) => void,
   signal?: AbortSignal,
 ): Promise<{ bytes: Uint8Array; ext: string }> {
-  const budget: DownloadBudget = { remaining: MAX_MANIFEST_AUDIO_BYTES };\n  const manifestBytes = await fetchBytes(manifestUrl, signal, budget);
+  const budget: DownloadBudget = { remaining: MAX_MANIFEST_AUDIO_BYTES };
+  const manifestBytes = await fetchBytes(manifestUrl, signal, budget);
   const manifestText = decoder.decode(manifestBytes);
   const plan: ParsedDashPlan =
     transport === 'dash'

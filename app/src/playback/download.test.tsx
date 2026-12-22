@@ -282,7 +282,7 @@ describe('probeAudioExtension, writeLrc & ManifestFile', () => {
   });
 
   it('rejects segmented manifests whose declared aggregate audio size exceeds the download limit', async () => {
-    const playlist = new TextEncoder().encode('#EXTM3U\\n#EXT-X-MAP:URI="init.mp4"\\nseg-1.m4a\\nseg-2.m4a');
+    const playlist = new TextEncoder().encode('#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\nseg-1.m4a\nseg-2.m4a');
     const tiny = new Uint8Array([1, 2, 3, 4]);
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

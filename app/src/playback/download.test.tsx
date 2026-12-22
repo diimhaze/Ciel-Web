@@ -8,7 +8,7 @@ import type { ResolvedAddonStream } from '@/addons/resolve';
 import type { Track } from '@/data/music/types';
 import type { LyricsResult } from '@/lyrics/repository';
 import { writeLrc } from '@/lyrics/lrc';
-import { assembleFlacFromCmaf, parseDashSegments, parseHlsSegments } from './manifestFile';
+import { assembleFlacFromCmaf, fetchManifestAudio, parseDashSegments, parseHlsSegments } from './manifestFile';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -279,6 +279,29 @@ describe('probeAudioExtension, writeLrc & ManifestFile', () => {
       { timeMs: 65000, text: 'Line two', words: [], alignment: 'start', background: null, sungUntilMs: null },
     ]);
     expect(text).toBe('[00:12.50]Line one\n[01:05.00]Line two');
+  });
+
+  it('rejects segmented manifests whose declared aggregate audio size exceeds the download limit', async () => {
+    const playlist = new TextEncoder().encode('#EXTM3U\\n#EXT-X-MAP:URI="init.mp4"\\nseg-1.m4a\\nseg-2.m4a');
+    const tiny = new Uint8Array([1, 2, 3, 4]);
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const declared = url.includes('seg-1') ? 400 * 1024 * 1024 : url.includes('seg-2') ? 200 * 1024 * 1024 : 4;
+      const bytes = url.includes('manifest') ? playlist : tiny;
+      return {
+        ok: true,
+        headers: new Headers({ 'content-length': String(url.includes('manifest') ? playlist.byteLength : declared) }),
+        body: null,
+        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      } as Response;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      fetchManifestAudio('https://cdn.example.com/manifest.m3u8', 'hls', 'aac', () => undefined),
+    ).rejects.toThrow('512 MiB download limit');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock.mock.calls[3]?.[0]).toContain('seg-2');
   });
 
   it('parses DASH MPD and HLS playlists and assembles CMAF FLAC fragments into a valid FLAC file', () => {

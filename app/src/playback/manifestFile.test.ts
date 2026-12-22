@@ -95,7 +95,7 @@ describe('parseHlsSegments encryption handling', () => {
       '#EXT-X-KEY:METHOD=AES-128,URI="key.bin"',
       '#EXT-X-KEY:METHOD=NONE',
       'segment.m4a',
-    ].join('\\n');
+    ].join('\n');
 
     expect(() => parseHlsSegments(playlist)).toThrow('Encrypted HLS cannot be saved');
   });
@@ -106,7 +106,7 @@ describe('parseHlsSegments encryption handling', () => {
       '#EXT-X-MAP:URI="init.mp4"',
       '#EXT-X-KEY:METHOD=NONE',
       'segment.m4a',
-    ].join('\\n');
+    ].join('\n');
 
     expect(parseHlsSegments(playlist)).toEqual({
       initialization: 'init.mp4',

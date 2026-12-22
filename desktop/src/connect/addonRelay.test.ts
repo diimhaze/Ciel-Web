@@ -54,3 +54,20 @@ it('tries another authorized phone when the first relay cannot serve a search', 
     status: 200, body: '{"tracks":[{"id":"1","title":"Yellow"}]}',
   });
 });
+
+
+it('cancels an in-flight phone relay when the addon request is aborted', async () => {
+  const send = vi.fn((_peer: string, _message: SessionMessage) => true);
+  const snapshot = () => ({ devices: [{ id: 'phone', connected: true, addonRelayVersion: 1,
+    addons: [{ url: 'https://example.com', name: 'Example', relayEnabled: true }] }] }) as ConnectSnapshot;
+  const relay = new AddonRelay({ snapshot, send });
+  const controller = new AbortController();
+  const pending = relay.request('https://example.com/search?q=test', controller.signal);
+  expect(send).toHaveBeenCalledOnce();
+  controller.abort();
+  await expect(pending).resolves.toBeNull();
+  const request = send.mock.calls[0]![1];
+  if (request.t !== 'addonRelayRequest') throw new Error('Missing request');
+  relay.receive('phone', { t: 'addonRelayResponse', id: request.id, status: 200, body: '{}' });
+  expect(relay['pending'].size).toBe(0);
+});

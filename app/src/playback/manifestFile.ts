@@ -280,8 +280,10 @@ export function assembleM4aFromCmaf(init: Uint8Array, segments: Uint8Array[]): U
 export function parseHlsSegments(playlist: string): { initialization: string; media: string[] } {
   const trimmed = playlist.trimStart();
   if (!trimmed.startsWith('#EXTM3U')) throw new Error('Invalid HLS playlist');
-  if (trimmed.includes('#EXT-X-KEY:') && !trimmed.includes('METHOD=NONE')) {
-    throw new Error('Encrypted HLS cannot be saved');
+  const keyTags = trimmed.split(/\\r?\\n/).map((line) => line.trim()).filter((line) => line.startsWith('#EXT-X-KEY:'));
+  for (const tag of keyTags) {
+    const method = /(?:^|,)METHOD=([^,]*)/.exec(tag.slice('#EXT-X-KEY:'.length))?.[1]?.trim();
+    if (method !== 'NONE') throw new Error('Encrypted HLS cannot be saved');
   }
   const mapMatch = /#EXT-X-MAP:[^\r\n]*URI="([^"]+)"/.exec(trimmed);
   const initialization = mapMatch?.[1];

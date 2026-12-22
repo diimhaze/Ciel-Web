@@ -2,6 +2,13 @@ import { proxied } from '@/addons/media';
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
+const MAX_MANIFEST_SEGMENTS = 20_000;
+
+function assertSegmentCount(count: number): void {
+  if (!Number.isSafeInteger(count) || count < 1 || count > MAX_MANIFEST_SEGMENTS) {
+    throw new Error('Manifest has too many audio segments');
+  }
+}
 
 interface Mp4Box {
   type: string;
@@ -291,6 +298,7 @@ export function parseHlsSegments(playlist: string): { initialization: string; me
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
   if (!media.length) throw new Error('HLS playlist has no fragments');
+  assertSegmentCount(media.length);
   return { initialization, media };
 }
 
@@ -374,6 +382,8 @@ export function parseDashSegments(mpd: string, manifestUrl: string | null): Pars
         if (tAttr !== null) time = Number(tAttr);
         const d = Number(s.getAttribute('d') ?? 0);
         const r = Number(s.getAttribute('r') ?? 0);
+        if (!Number.isSafeInteger(r) || r < 0) throw new Error('Invalid DASH segment repeat');
+        assertSegmentCount(media.length + r + 1);
         for (let i = 0; i <= r; i++) {
           media.push(
             resolveRelativeUrl(expandDashTemplate(mediaTmpl, { id: repId, bandwidth, number: num, time }), base),
@@ -392,6 +402,7 @@ export function parseDashSegments(mpd: string, manifestUrl: string | null): Pars
         : 0;
       const count = duration > 0 && totalSec > 0 ? Math.ceil((totalSec * timescale) / duration) : 0;
       if (count <= 0) throw new Error('DASH manifest has no segment timeline');
+      assertSegmentCount(count);
       for (let i = 0; i < count; i++) {
         media.push(
           resolveRelativeUrl(expandDashTemplate(mediaTmpl, { id: repId, bandwidth, number: startNumber + i }), base),
@@ -409,6 +420,7 @@ export function parseDashSegments(mpd: string, manifestUrl: string | null): Pars
       .map((s) => s.getAttribute('media'))
       .filter((x): x is string => Boolean(x));
     if (!initUrl || !segUrls.length) throw new Error('DASH SegmentList incomplete');
+    assertSegmentCount(segUrls.length);
     return {
       initialization: resolveRelativeUrl(initUrl, base),
       media: segUrls.map((u) => resolveRelativeUrl(u, base)),

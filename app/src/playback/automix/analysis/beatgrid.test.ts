@@ -47,3 +47,13 @@ describe('fitGrid', () => {
     expect(fitGrid([0, 0.5, 1, 1.5])).toBeNull();
   });
 });
+
+
+describe('normalizeTempo invalid input', () => {
+  it('does not loop forever on invalid tempos', () => {
+    for (const bpm of [0, -1, Infinity, NaN]) {
+      const fit = { bpm, beatIntervalSec: 0.5, offsetSec: 0, residualMs: 0 };
+      expect(normalizeTempo(fit)).toEqual(fit);
+    }
+  });
+});

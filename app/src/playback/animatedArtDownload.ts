@@ -35,8 +35,35 @@ async function fetchUrlBytes(url: string, signal?: AbortSignal): Promise<Uint8Ar
     try {
       const res = await fetch(target, { mode: 'cors', credentials: 'omit', signal: controller.signal });
       if (!res.ok) return null;
-      return new Uint8Array(await res.arrayBuffer());
-    } catch {
+      const declaredLength = Number(res.headers.get('content-length'));
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_ANIMATED_BYTES) {
+        throw new Error('Animated artwork exceeds size limit');
+      }
+      if (!res.body) {
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        if (bytes.byteLength > MAX_ANIMATED_BYTES) throw new Error('Animated artwork exceeds size limit');
+        return bytes;
+      }
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > MAX_ANIMATED_BYTES) {
+            await reader.cancel();
+            throw new Error('Animated artwork exceeds size limit');
+          }
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      return concatChunks(chunks);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Animated artwork exceeds size limit') throw error;
       return null;
     } finally {
       clearTimeout(timer);

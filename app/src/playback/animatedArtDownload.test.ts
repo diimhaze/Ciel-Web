@@ -47,6 +47,7 @@ describe('animatedArtDownload', () => {
       url: 'https://cdn.example.com/art/oversized.mp4',
       fallbackUrl: null,
     });
+    mockFetchCanvas.mockResolvedValue(null);
     const cancel = vi.fn().mockResolvedValue(undefined);
     const reader = {
       read: vi.fn()

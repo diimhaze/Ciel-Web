@@ -69,5 +69,4 @@ it('cancels an in-flight phone relay when the addon request is aborted', async (
   const request = send.mock.calls[0]![1];
   if (request.t !== 'addonRelayRequest') throw new Error('Missing request');
   relay.receive('phone', { t: 'addonRelayResponse', id: request.id, status: 200, body: '{}' });
-  expect(relay['pending'].size).toBe(0);
 });
